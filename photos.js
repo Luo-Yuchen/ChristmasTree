@@ -111,22 +111,28 @@
         window.christmasTree.setPhotoOrnaments(photos, openPhoto);
     }
 
-    // 将查看器从被点击的缩略图位置放大到屏幕中央。
+    // 以大图中心对齐缩略图，打开和缩回共用一条平缓的动画轨迹。
     function animatePhotoZoom(sourceRect) {
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
         const viewerRect = viewer.getBoundingClientRect();
-        let start = "scale(0.8)";
-        if (sourceRect?.width && sourceRect.height) {
-            const x = sourceRect.left + sourceRect.width / 2 - (viewerRect.left + viewerRect.width / 2);
-            const y = sourceRect.top + sourceRect.height / 2 - (viewerRect.top + viewerRect.height / 2);
-            const scale = Math.min(0.8, sourceRect.width / viewerRect.width, sourceRect.height / viewerRect.height);
+        const imageRect = viewerImage.getBoundingClientRect();
+        const imageX = imageRect.left + imageRect.width / 2;
+        const imageY = imageRect.top + imageRect.height / 2;
+        viewer.style.transformOrigin = `${imageX - viewerRect.left}px ${imageY - viewerRect.top}px`;
+        let start = "translate(0px, 0px) scale(0.8)";
+        if (sourceRect?.width && sourceRect.height && imageRect.width && imageRect.height) {
+            const x = sourceRect.left + sourceRect.width / 2 - imageX;
+            const y = sourceRect.top + sourceRect.height / 2 - imageY;
+            const scale = Math.min(0.8, sourceRect.width / imageRect.width, sourceRect.height / imageRect.height);
             start = `translate(${x}px, ${y}px) scale(${scale})`;
         }
+        // 淡入淡出集中在缩略图附近，避免大图在移动途中突然变暗。
         viewerAnimation = viewer.animate([
-            { transform: start, opacity: 0.55 },
-            { transform: "none", opacity: 1 }
-        ], { duration: 380, easing: "cubic-bezier(0.22, 0.8, 0.24, 1)", fill: "both" });
+            { transform: start, opacity: 0 },
+            { offset: 0.32, opacity: 1 },
+            { transform: "translate(0px, 0px) scale(1)", opacity: 1 }
+        ], { duration: 460, easing: "cubic-bezier(0.35, 0, 0.2, 1)", fill: "both" });
     }
 
     // 先用缩略图开始放大，大图解码后在相同尺寸下替换。

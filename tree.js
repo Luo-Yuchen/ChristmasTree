@@ -297,8 +297,8 @@
     rotationToggle.addEventListener("click", () => {
         rotationEnabled = !rotationEnabled || rotationSpeed === 0;
         if (rotationEnabled && rotationSpeed === 0) {
-            speed.value = "1";
-            rotationSpeed = 1;
+            speed.value = speed.defaultValue;
+            rotationSpeed = Number(speed.value);
         }
         updateRotationControls();
     });
