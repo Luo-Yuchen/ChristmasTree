@@ -383,6 +383,14 @@
     #queue = Promise.resolve();
     /** 拿起放下会让还在准备的大图作废 */
     #ticket = 0;
+    /** 最近三张高清图的加载任务和位图，共享同一张照片的下载与解码。 */
+    #details = new Map();
+    /** 有照片正在预取时跳过其他预取，给用户点击留出带宽。 */
+    #warming = false;
+    /** 当前悬停的照片索引。 */
+    #hovered = -1;
+    /** 确认指针停留后才发起预取的计时器。 */
+    #hoverTimer = 0;
     constructor(stage, renderer, videoLimit) {
       this.#stage = stage;
       this.#renderer = renderer;
@@ -428,7 +436,7 @@
       });
     }
     /** 依次挂上已解码的图片，小批并行取缩略图。 */
-    async restore() {
+    async restore(fonts) {
       const photos = await loadPhotos().catch(() => []);
       const fitting = photos.slice(0, MAX_CARDS);
       for (let start = 0; start < fitting.length; start += 4) {
@@ -439,7 +447,17 @@
           });
         }
       }
-      if (!this.#cards.length) await this.#hangGreetings();
+      if (!this.#cards.length) {
+        await fonts;
+        await this.#hangGreetings();
+      }
+      // 挂件加载完再低优先级预取两张预置大图，触屏端也能利用这份缓存。
+      const warm = async () => {
+        const presets = this.#cards.filter(({ media }) => media?.src?.startsWith("photos/wedding/")).slice(0, 2);
+        for (const card of presets) await this.#warmPhoto(card);
+      };
+      if (globalThis.requestIdleCallback) requestIdleCallback(warm, { timeout: 1500 });
+      else setTimeout(warm, 500);
     }
     /** 返回挂上了几张 */
     async add(photos) {
@@ -464,6 +482,7 @@
       const card = this.#cards[index];
       if (!card?.media) return;
       this.#cards.splice(index, 1);
+      this.#forgetDetail(card.media);
       this.#stage.remove(index);
       this.#videos.remove(layer);
       deletePhoto(card.media.id).catch(() => {
@@ -478,13 +497,57 @@
       this.#stage.focus(index);
       this.#videos.focus(card.kind === "video" ? card.layer : null);
       const ticket = ++this.#ticket;
-      const face = await this.#faceOf(card, true).catch(() => null);
+      const photo = card.kind === "photo";
+      const face = await (photo ? this.#photoDetail(card, "high") : this.#faceOf(card, true)).catch(() => null);
       if (!face) return;
       if (ticket === this.#ticket) {
-        this.#paintLarge(face);
+        this.#paintLarge(photo ? { ...face, caption: card.media.caption } : face);
         this.#stage.sharpFace = true;
       }
-      discard(face);
+      if (!photo) discard(face);
+    }
+    /** 悬停稳定后才预取，快速划过时不会触发新下载。 */
+    prefetch(index) {
+      if (index === this.#hovered) return;
+      this.#hovered = index;
+      clearTimeout(this.#hoverTimer);
+      const card = this.#cards[index];
+      if (card?.kind === "photo") this.#hoverTimer = setTimeout(() => this.#warmPhoto(card), 150);
+    }
+    /** 网络预取尊重省流量设置，本机导入的照片也可提前解码。 */
+    async #warmPhoto(card) {
+      const connection = navigator.connection;
+      if (this.#warming || document.hidden || !this.#cards.includes(card) || this.#details.has(card.media)) return;
+      const remote = card.media.src && !card.media.src.startsWith("data:");
+      if (remote && (connection?.saveData || /[23]g$/.test(connection?.effectiveType ?? ""))) return;
+      this.#warming = true;
+      try {
+        await this.#photoDetail(card, "low");
+      } catch {
+      } finally {
+        this.#warming = false;
+      }
+    }
+    /** 缓存高清位图，点击时立即使用缓存或接续已开始的请求。 */
+    #photoDetail(card, priority) {
+      const media = card.media;
+      let task = this.#details.get(media);
+      if (!task) {
+        task = this.#faceOf(card, true, priority).catch((error) => {
+          if (this.#details.get(media) === task) this.#details.delete(media);
+          throw error;
+        });
+      }
+      this.#details.delete(media);
+      this.#details.set(media, task);
+      if (this.#details.size > 3) this.#forgetDetail(this.#details.keys().next().value);
+      return task;
+    }
+    /** 淘汰照片后释放其解码内存，即使该图还在下载。 */
+    #forgetDetail(media) {
+      const task = this.#details.get(media);
+      this.#details.delete(media);
+      task?.then(discard, () => {});
     }
     release() {
       this.#ticket++;
@@ -500,6 +563,7 @@
       });
     }
     suspend(suspended) {
+      if (suspended) this.prefetch(-1);
       this.#videos.suspend(suspended);
     }
     #hasPhotos() {
@@ -514,19 +578,25 @@
       this.#renderer.setFocusFace(this.#large);
     }
     /** 根据景深选择原图或小图，视频直接复用其播放节点。 */
-    async #faceOf(card, detail = false) {
+    async #faceOf(card, detail = false, priority = "auto") {
       if (!card.media) return card;
       const { blob, caption, src, thumbnail, thumbnailBlob } = card.media;
-      await loadHandwriting(caption);
       const video = card.kind === "video" && this.#videos.get(card.layer);
-      if (video) return videoFace(video, caption);
+      if (video) {
+        await loadHandwriting(caption);
+        return videoFace(video, caption);
+      }
+      // 挂件绘制前会加载字形，高清图直接复用，避免字体请求拖延原图。
+      const handwriting = detail ? undefined : loadHandwriting(caption);
       const uri = detail ? src : thumbnail ?? src;
-      const imageBlob = !detail && thumbnailBlob || (uri ? await fetch(uri).then((response) => {
+      const imageBlob = !detail && thumbnailBlob || (uri ? await fetch(uri, { priority }).then((response) => {
         if (!response.ok) throw new Error("照片加载失败 " + response.status);
         return response.blob();
       }) : blob);
-      const resize = detail ? FOCUS_FACE.width * 2 : FACE.width * 2;
+      // 高清贴图的长边以上限画布为准，保留原始文件用于分享。
+      const resize = detail ? Math.max(FOCUS_FACE.width, FOCUS_FACE.height) : FACE.width * 2;
       const image = await createImageBitmap(imageBlob);
+      if (handwriting) await handwriting;
       if (Math.max(image.width, image.height) > resize) {
         const option = image.width >= image.height ? { resizeWidth: resize } : { resizeHeight: resize };
         try {
@@ -556,6 +626,8 @@
     }
     #clear() {
       this.release();
+      this.prefetch(-1);
+      for (const media of this.#details.keys()) this.#forgetDetail(media);
       this.#videos.clear();
       this.#stage.clear();
       this.#cards = [];
@@ -3184,7 +3256,7 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
         this.addEventListener("xmas-opening-end", () => this.#stage.hold = false, { once: true });
       }
       this.dataset.ready = "";
-      gallery.enqueue(() => fonts.then(() => gallery.restore()));
+      gallery.enqueue(() => gallery.restore(fonts));
       try {
         const track = await loadTrack();
         if (track) await this.#sound.setTrack(track, false);
@@ -3350,6 +3422,7 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
       const at = this.#pointer.hovering && this.#stage.focused < 0 ? this.#toPixels(this.#pointer.hovering) : null;
       const index = at ? this.#stage.hit(...at) : -1;
       this.#stage.point(index);
+      this.#gallery.prefetch(index);
       this.toggleAttribute("data-hot", index >= 0 || at !== null && this.#onStar(at));
     }
     #tap(at) {

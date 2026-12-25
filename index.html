@@ -84,11 +84,11 @@
         <!-- 主题：树、灯、球饰、天空与界面金色整套换掉 -->
         <div class="menu theme-panel" id="xmas-theme" popover="manual" data-ui-toolbar>
           <div class="scenes" role="group" aria-label="背景场景" data-ui-toolbar>
-            <button type="button" class="preset" data-scene-pick="night" aria-pressed="true" data-ui-toolbar><span class="swatch" aria-hidden="true" data-ui-toolbar></span>星夜</button>
+            <button type="button" class="preset" data-scene-pick="night" aria-pressed="false" data-ui-toolbar><span class="swatch" aria-hidden="true" data-ui-toolbar></span>星夜</button>
             <button type="button" class="preset" data-scene-pick="aurora" aria-pressed="false" data-ui-toolbar><span class="swatch" aria-hidden="true" data-ui-toolbar></span>极光</button>
             <button type="button" class="preset" data-scene-pick="village" aria-pressed="false" data-ui-toolbar><span class="swatch" aria-hidden="true" data-ui-toolbar></span>小镇</button>
             <button type="button" class="preset" data-scene-pick="moon" aria-pressed="false" data-ui-toolbar><span class="swatch" aria-hidden="true" data-ui-toolbar></span>雪景</button>
-            <button type="button" class="preset" data-scene-pick="fireworks" aria-pressed="false" data-ui-toolbar><span class="swatch" aria-hidden="true" data-ui-toolbar></span>烟花</button>
+            <button type="button" class="preset" data-scene-pick="fireworks" aria-pressed="true" data-ui-toolbar><span class="swatch" aria-hidden="true" data-ui-toolbar></span>烟花</button>
           </div>
           <div class="presets" data-ui-toolbar>
             <button type="button" class="preset" data-theme-pick="rose" data-keys="#f03d99,#ff8f2e,#f03d99,#29a8ff" aria-pressed="true" data-ui-toolbar><span class="swatch" aria-hidden="true" data-ui-toolbar></span>玫瑰金</button>
@@ -127,8 +127,8 @@
       <p data-ui-stage>松手，交给这棵树</p>
     </div>
   </xmas-tree>
-  <script src="reference/local.js?v=6" data-embed-local></script>
-  <script src="reference/tree.js?v=8" data-embed-stage></script>
+  <script src="reference/local.js?v=7" data-embed-local></script>
+  <script src="reference/tree.js?v=9" data-embed-stage></script>
   <!-- 八秒后树的脚本还没跑起来，就提示换浏览器 -->
   <script>setTimeout(function(){var t=document.querySelector("xmas-tree");if(t&&!(window.customElements&&customElements.get("xmas-tree")))t.setAttribute("data-fallback","")},8000)</script>
 </body>

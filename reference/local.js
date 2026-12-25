@@ -368,7 +368,8 @@
   const places = [...(tree?.querySelectorAll('[data-scene-pick]') ?? [])];
   const useScene = (id) => {
     if (!places.length) return;
-    const chosen = places.find((place) => place.dataset.scenePick === id) ?? places[0];
+    const chosen = places.find((place) => place.dataset.scenePick === id)
+      ?? places.find((place) => place.dataset.scenePick === 'fireworks') ?? places[0];
     tree.dataset.scene = chosen.dataset.scenePick;
     for (const place of places) place.setAttribute('aria-pressed', String(place === chosen));
   };
