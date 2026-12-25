@@ -1,6 +1,6 @@
 WebGL tree, UI, and Web Audio synthesis adapted from Octy-10/xmas (MIT).
 Source: https://github.com/Octy-10/xmas/tree/724dd0e8a05fc9db7396ea41b698d65315ea9d34
-The default melody is transcribed from "Jingle, Bells," College Songs, edited by H. R. Waite (Oliver Ditson, 1887), page 70.
+The default arrangement uses the verse and chorus of "Jingle, Bells," College Songs, edited by H. R. Waite (Oliver Ditson, 1887), page 70.
 Score: https://en.wikisource.org/wiki/Page:College_Songs_(Waite,_1887).djvu/76
 The compatibility page uses J. Pierpont's The One Horse Open Sleigh (Oliver Ditson, 1857): https://www.loc.gov/item/2023812429/
 

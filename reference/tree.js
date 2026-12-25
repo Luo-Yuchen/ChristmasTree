@@ -2793,9 +2793,19 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
     source.stop(end + 0.05);
   }
 
-  // 《铃儿响叮当》副歌，取自 H. R. Waite 编《College Songs》1887 年版第 70 页。
-  // 每小节四拍。第一组为 [MIDI 音高, 拍长]，第二组为八音盒伴奏；小节中未填写的拍数留作休止。
-  var bars = [
+  // 《铃儿响叮当》的主歌与副歌，取自 H. R. Waite 编《College Songs》1887 年版第 70 页。
+  // 每小节四拍。第一组为 [MIDI 音高, 拍长]，null 表示休止；第二组为八音盒伴奏。
+  var verseBars = [
+    [[[63, 0.5], [72, 0.5], [70, 0.5], [68, 0.5], [63, 1], [null, 0.5], [63, 0.25], [63, 0.25]], [56, 63, 68, 72]],
+    [[[63, 0.5], [72, 0.5], [70, 0.5], [68, 0.5], [65, 1]], [56, 63, 65, 72]],
+    [[[65, 0.5], [73, 0.5], [72, 0.5], [70, 0.5], [67, 1]], [58, 65, 51, 67]],
+    [[[75, 0.5], [75, 0.5], [73, 0.5], [70, 0.5], [72, 1], [68, 0.5]], [51, 67, 56, 72]],
+    [[[63, 0.5], [72, 0.5], [70, 0.5], [68, 0.5], [63, 1]], [56, 63, 68, 72]],
+    [[[63, 0.5], [72, 0.5], [70, 0.5], [68, 0.5], [65, 1], [null, 0.5], [65, 0.5]], [56, 63, 65, 72]],
+    [[[65, 0.5], [73, 0.5], [72, 0.5], [70, 0.5], [75, 0.5], [75, 0.5], [75, 0.5], [75, 0.5]], [58, 65, 51, 67]],
+    [[[77, 0.5], [75, 0.5], [73, 0.5], [70, 0.5], [68, 1.5]], [51, 58, 56, 68]]
+  ];
+  var chorusBars = [
     [[[72, 0.5], [72, 0.5], [72, 1], [72, 0.5], [72, 0.5], [72, 1]], [56, 63, 68, 72]],
     [[[72, 0.5], [75, 0.5], [68, 0.75], [70, 0.25], [72, 1.5]], [56, 63, 68, 72]],
     [[[73, 0.5], [73, 0.5], [73, 0.75], [73, 0.25], [73, 0.5], [72, 0.5], [72, 0.5], [72, 0.25], [72, 0.25]], [49, 65, 56, 63]],
@@ -2805,15 +2815,20 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
     [[[73, 0.5], [73, 0.5], [73, 0.75], [73, 0.25], [73, 0.5], [72, 0.5], [72, 0.5], [72, 0.25], [72, 0.25]], [49, 65, 56, 63]],
     [[[75, 0.5], [75, 0.5], [73, 0.5], [70, 0.5], [68, 1.5]], [51, 58, 56, 68]]
   ];
+  var bars = [...verseBars, ...chorusBars];
   var notes = bars.flatMap(([melody, chord], index) => {
     const downbeat = index * 4;
+    /** 公版谱本在副歌标注了更强的音量和铃声。 */
+    const chorus = index >= verseBars.length;
     let beat = downbeat;
-    // 两拍一个重音，铃声跟着重音进入。
-    const lead = melody.map(([pitch, duration]) => {
-      const pulse = beat % 2 === 0;
-      const note = { pitch: pitch + 12, beat, gain: pulse ? 0.15 : 0.12, decay: 0.85 + duration * 0.32, pulse };
+    const lead = melody.flatMap(([pitch, duration]) => {
+      const at = beat;
       beat += duration;
-      return note;
+      // 休止符推进拍数，不发声；雪橇铃只在副歌重拍响起。
+      if (pitch === null) return [];
+      const accent = at % 2 === 0;
+      const gain = accent ? 0.15 : 0.12;
+      return [{ pitch: pitch + 12, beat: at, gain: chorus ? gain : gain * 0.78, decay: 0.85 + duration * 0.32, pulse: chorus && accent }];
     });
     const accompaniment = chord.map((pitch, position) => ({
       pitch,
@@ -2828,7 +2843,6 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
   var CAROLS = [{ bpm: 108, sleigh: true, notes, length: bars.length * 4 }];
 
   // .parity-work/src/sound/mixer.js
-  var REPEATS = 2;
   var PAUSE_BEATS = 4;
   var AHEAD = 0.3;
   var TICK = 80;
@@ -2839,7 +2853,6 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
     #noise;
     #timer = 0;
     #song = 0;
-    #played = 0;
     #next = 0;
     #startAt = 0;
     constructor(context, output, noise) {
@@ -2871,8 +2884,6 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
       }
       this.#next = 0;
       this.#startAt += length * beat;
-      if (++this.#played < REPEATS) return;
-      this.#played = 0;
       this.#song = (this.#song + 1) % CAROLS.length;
       this.#startAt += PAUSE_BEATS * beat;
     }
