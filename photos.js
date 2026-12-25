@@ -1,0 +1,265 @@
+(() => {
+    "use strict";
+
+    const photoList = document.querySelector("#photo-list");
+    const photoCount = document.querySelector("#photo-count");
+    const photoInput = document.querySelector("#photo-input");
+    const importButton = document.querySelector("#import-button");
+    // 手机场景和照片列表上的导入按钮共用同一个文件选择器。
+    const importButtons = document.querySelectorAll("[data-photo-import]");
+    const status = document.querySelector("#photo-status");
+    const viewer = document.querySelector("#viewer");
+    const viewerImage = document.querySelector("#viewer-image");
+    const viewerTitle = document.querySelector("#viewer-title");
+    const viewerSource = document.querySelector("#viewer-source");
+    const closeViewer = document.querySelector("#close-viewer");
+    const removeButton = document.querySelector("#remove-photo");
+    const maxPhotos = 18;
+    const maxFileSize = 15 * 1024 * 1024;
+
+    /**
+     * @typedef {Object} Photo 界面上显示的一张照片。
+     * @property {string} id 照片的唯一编号。
+     * @property {string} name 放大查看时显示的标题。
+     * @property {string} src 大图的地址。
+     * @property {string} thumbnail 挂件和列表使用的缩略图地址。
+     * @property {boolean} personal 是否为当前浏览器导入的照片。
+     */
+
+    // 修改这里的标题和路径，可以替换所有访客都能看到的预置照片。
+    /** @type {Photo[]} 网站随附的公开照片。 */
+    const presets = [
+        { id: "cabin", name: "雪夜木屋", src: "photos/cabin.jpg", thumbnail: "photos/cabin.jpg", personal: false },
+        { id: "street", name: "冬日街灯", src: "photos/street.jpg", thumbnail: "photos/street.jpg", personal: false },
+        { id: "bauble", name: "松枝上的红色挂饰", src: "photos/bauble.jpg", thumbnail: "photos/bauble.jpg", personal: false }
+    ];
+
+    /**
+     * @typedef {Object} PhotoRecord 保存在浏览器中的个人照片。
+     * @property {string} id 用于读取和移除照片的存储键。
+     * @property {string} name 导入时的文件名。
+     * @property {number} createdAt 导入时间，用于恢复列表顺序。
+     * @property {Blob} image 放大查看使用的图片数据。
+     * @property {Blob} thumbnail 挂件和列表使用的小图数据。
+     */
+
+    /** @type {IDBDatabase | undefined} 当前站点的照片数据库。 */
+    let database;
+    /** @type {Photo[]} 从当前浏览器加载的个人照片。 */
+    let personalPhotos = [];
+    /** @type {Photo | undefined} 当前放大查看的照片。 */
+    let activePhoto;
+    // 关闭查看器后还原焦点的位置，并防止正在进行的导入重复提交。
+    let opener;
+    let importing = false;
+
+    // 打开当前浏览器的本地数据库，首次使用时创建照片表。
+    function openPhotoDatabase() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open("christmas-tree", 1);
+            request.onupgradeneeded = () => request.result.createObjectStore("photos", { keyPath: "id" });
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+            request.onblocked = () => reject(new Error("照片库暂时被占用"));
+        });
+    }
+
+    // 等待事务完成后再更新界面，避免存储失败时显示错误的照片状态。
+    function photoTransaction(mode, operation) {
+        return new Promise((resolve, reject) => {
+            const transaction = database.transaction("photos", mode);
+            const request = operation(transaction.objectStore("photos"));
+            transaction.oncomplete = () => resolve(request.result);
+            transaction.onabort = () => reject(transaction.error || new Error("照片操作已取消"));
+            transaction.onerror = () => reject(transaction.error || request.error);
+        });
+    }
+
+    // 将本地二进制数据转换为只在当前页面有效的显示地址。
+    function toPersonalPhoto(record) {
+        return {
+            id: record.id,
+            name: record.name,
+            src: URL.createObjectURL(record.image),
+            thumbnail: URL.createObjectURL(record.thumbnail),
+            personal: true
+        };
+    }
+
+    // 同时更新照片列表和树上挂件，两处使用相同的查看器。
+    function renderPhotos() {
+        const photos = [...presets, ...personalPhotos];
+        const tiles = photos.map((photo) => {
+            const tile = document.createElement("button");
+            const image = document.createElement("img");
+            tile.className = "photo-tile";
+            tile.type = "button";
+            tile.setAttribute("aria-label", `放大查看：${photo.name}`);
+            tile.addEventListener("click", () => openPhoto(photo));
+            image.alt = "";
+            image.src = photo.thumbnail;
+            tile.append(image);
+            return tile;
+        });
+        photoList.replaceChildren(...tiles);
+        photoCount.textContent = `${photos.length} 张`;
+        window.christmasTree.setPhotoOrnaments(photos, openPhoto);
+    }
+
+    // 显示完整照片和照片来源，查看时暂停圣诞树。
+    function openPhoto(photo) {
+        activePhoto = photo;
+        opener = document.activeElement;
+        viewerImage.src = photo.src;
+        viewerImage.alt = photo.name;
+        viewerTitle.textContent = photo.name;
+        viewerSource.textContent = photo.personal ? "这台浏览器中的照片" : "网站预置照片";
+        removeButton.hidden = !photo.personal;
+        window.christmasTree.setViewerOpen(true);
+        viewer.showModal();
+    }
+
+    // 同步照片列表和手机场景中的导入按钮状态。
+    function setImportDisabled(disabled) {
+        importButtons.forEach((button) => { button.disabled = disabled; });
+    }
+
+    // 按显示用途缩放图片，在手机上限制照片解码后的内存占用。
+    function toImageBlob(image, maxEdge) {
+        const canvas = document.createElement("canvas");
+        const ratio = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight));
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+        return new Promise((resolve, reject) => {
+            canvas.toBlob((blob) => {
+                if (blob) resolve(blob);
+                else reject(new Error("无法处理图片"));
+            }, "image/webp", 0.9);
+        });
+    }
+
+    // 让浏览器验证图片能否解码，保存大图和缩略图供后续显示。
+    async function readPhoto(file) {
+        const source = URL.createObjectURL(file);
+        try {
+            const image = new Image();
+            image.src = source;
+            await image.decode();
+            const [full, thumbnail] = await Promise.all([toImageBlob(image, 1920), toImageBlob(image, 256)]);
+            return { id: crypto.randomUUID(), name: file.name, createdAt: Date.now(), image: full, thumbnail };
+        } finally {
+            URL.revokeObjectURL(source);
+        }
+    }
+
+    // 逐张导入图片，损坏的图片不影响同批次其余照片。
+    async function importPhotos(files) {
+        if (!database || importing || files.length === 0) return;
+        importing = true;
+        setImportDisabled(true);
+        status.textContent = "正在导入照片…";
+        let added = 0;
+        let rejected = 0;
+        let tooLarge = 0;
+        let skipped = 0;
+        let storageFailed = false;
+        try {
+            for (const file of files) {
+                if (personalPhotos.length >= maxPhotos) {
+                    skipped += 1;
+                    continue;
+                }
+                if (file.size > maxFileSize) {
+                    tooLarge += 1;
+                    continue;
+                }
+                let record;
+                try {
+                    record = await readPhoto(file);
+                } catch {
+                    rejected += 1;
+                    continue;
+                }
+                try {
+                    await photoTransaction("readwrite", (store) => store.put(record));
+                } catch {
+                    storageFailed = true;
+                    break;
+                }
+                personalPhotos.push(toPersonalPhoto(record));
+                added += 1;
+            }
+            if (added) renderPhotos();
+            status.textContent = [
+                added ? `已导入 ${added} 张照片` : "",
+                rejected ? `${rejected} 张图片无法读取` : "",
+                tooLarge ? `${tooLarge} 张图片超过 15 MB` : "",
+                skipped ? `个人照片最多保存 ${maxPhotos} 张` : "",
+                storageFailed ? "浏览器未能保存剩余照片" : ""
+            ].filter(Boolean).join("。") + "。";
+        } finally {
+            importing = false;
+            setImportDisabled(false);
+        }
+    }
+
+    // 移除个人照片并释放其临时显示地址。
+    async function removeActivePhoto() {
+        const photo = activePhoto;
+        if (!photo?.personal) return;
+        removeButton.disabled = true;
+        try {
+            await photoTransaction("readwrite", (store) => store.delete(photo.id));
+            personalPhotos = personalPhotos.filter(({ id }) => id !== photo.id);
+            if (activePhoto === photo) viewer.close();
+            renderPhotos();
+            URL.revokeObjectURL(photo.src);
+            URL.revokeObjectURL(photo.thumbnail);
+            status.textContent = "已移除这张照片。";
+        } catch {
+            viewerSource.textContent = "未能移除照片，请重试。";
+        } finally {
+            removeButton.disabled = false;
+        }
+    }
+
+    // 预置照片立即可用，随后读取本设备存下来的照片。
+    async function initializePhotos() {
+        renderPhotos();
+        setImportDisabled(true);
+        try {
+            database = await openPhotoDatabase();
+            const records = await photoTransaction("readonly", (store) => store.getAll());
+            personalPhotos = records.sort((a, b) => a.createdAt - b.createdAt).map(toPersonalPhoto);
+            if (personalPhotos.length > 0) renderPhotos();
+            setImportDisabled(false);
+        } catch {
+            status.textContent = "当前浏览器的照片存储不可用，仍可查看预置照片。";
+        }
+    }
+
+    importButtons.forEach((button) => button.addEventListener("click", () => photoInput.click()));
+    photoInput.addEventListener("change", () => {
+        const files = Array.from(photoInput.files);
+        photoInput.value = "";
+        void importPhotos(files);
+    });
+    closeViewer.addEventListener("click", () => viewer.close());
+    viewer.addEventListener("click", (event) => {
+        if (event.target === viewer) viewer.close();
+    });
+    viewer.addEventListener("close", () => {
+        viewerImage.removeAttribute("src");
+        window.christmasTree.setViewerOpen(false);
+        activePhoto = undefined;
+        // 浏览器通常会恢复焦点，只有焦点丢失时才手动补回。
+        if (document.activeElement === document.body) {
+            if (opener?.isConnected) opener.focus();
+            else importButton.focus();
+        }
+    });
+    removeButton.addEventListener("click", () => void removeActivePhoto());
+
+    void initializePhotos();
+})();
