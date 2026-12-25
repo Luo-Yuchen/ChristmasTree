@@ -3,6 +3,9 @@
 
     const canvas = document.querySelector("#tree");
     const context = canvas.getContext("2d");
+    // 场景容器提供安全区，标题定位在树顶上方。
+    const scene = document.querySelector("#scene");
+    const greeting = document.querySelector("#scene-greeting");
     const ornamentLayer = document.querySelector("#ornaments");
     // 设置入口和面板共用同一个展开状态。
     const settingsToggle = document.querySelector("#settings-toggle");
@@ -23,6 +26,8 @@
     let width = 0;
     let height = 0;
     let scale = 1;
+    // 树和照片挂件共用的垂直原点。
+    let treeCenterY = 0;
     let angle = 0;
     let rotationSpeed = readRotationSpeed();
     let rotationEnabled = !reducedMotion.matches;
@@ -81,8 +86,18 @@
             color: lampColors[index % lampColors.length]
         };
     });
-    // 雪点的水平位置、初始高度、位移速度和大小。
-    const snow = Array.from({ length: 86 }, () => [random(), random(), 0.002 + random() * 0.018, 0.35 + random() * 1.2]);
+    /**
+     * @typedef {Object} Snowflake 场景中的一片雪花。
+     * @property {number} x 初始水平位置占视窗的比例。
+     * @property {number} y 初始垂直位置占视窗的比例。
+     * @property {number} fall 每秒下落的像素数。
+     * @property {number} size 绘制半径。
+     * @property {number} phase 左右飘动的初始相位。
+     */
+    // 前后景分别使用不同的速度和大小，雪花的位置不受树的转动影响。
+    const snowRandom = createRandom(164);
+    const backSnow = createSnowLayer(144, 12, 22, 0.55, 1.1);
+    const frontSnow = createSnowLayer(58, 30, 42, 1.1, 2.1);
 
     /**
      * @typedef {Object} Ornament 布置在树枝上的照片挂件。
@@ -96,11 +111,24 @@
     /** @type {Ornament[]} 当前照片的挂件位置。 */
     let ornaments = [];
 
-    // 按页面宽高等比例缩放树和挂件，保留树顶和底座的显示空间。
+    // 给祝福语留出空间，树顶、挂件和底座一起等比例缩放。
     function resizeTree() {
         width = canvas.clientWidth;
         height = canvas.clientHeight;
-        scale = Math.min(width / 455, height / 580);
+        const safeArea = getComputedStyle(scene);
+        const titleHeight = greeting.offsetHeight;
+        const settingsBounds = settingsToggle.getBoundingClientRect();
+        const sceneBounds = scene.getBoundingClientRect();
+        let topGap = 26 + parseFloat(safeArea.paddingTop);
+        // 窄屏上标题和设置按钮横向重叠时，把标题放到按钮下方。
+        if (sceneBounds.left + (width - greeting.offsetWidth) / 2 < settingsBounds.right + 8) {
+            topGap = Math.max(topGap, settingsBounds.bottom - sceneBounds.top + 18);
+        }
+        const top = titleHeight + topGap;
+        const bottom = 32 + parseFloat(safeArea.paddingBottom);
+        scale = Math.min(width / 455, Math.max(0, height - top - bottom) / 560);
+        treeCenterY = (height + top - bottom) / 2;
+        greeting.style.setProperty("--greeting-top", `${treeCenterY - 277 * scale - titleHeight - 8}px`);
         ornamentLayer.style.setProperty("--ornament-width", `${Math.max(55, 65 * scale)}px`);
         const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.75);
         canvas.width = Math.round(width * pixelRatio);
@@ -182,13 +210,28 @@
         context.fill();
     }
 
-    // 绘制背景雪点，减少动效模式下保持静态。
-    function drawSnow() {
-        for (const [x, y, fall, size] of snow) {
-            const drift = Math.sin(snowTime * 0.27 + x * 7) * 6;
-            context.fillStyle = size > 1 ? "#f1eed78e" : "#d5e3cb55";
+    // 初始化一层雪花，让落点、速度和摆动各不相同。
+    function createSnowLayer(count, fall, fallRange, size, sizeRange) {
+        return Array.from({ length: count }, () => ({
+            x: snowRandom(),
+            y: snowRandom(),
+            fall: fall + snowRandom() * fallRange,
+            size: size + snowRandom() * sizeRange,
+            phase: snowRandom() * fullTurn
+        }));
+    }
+
+    // 雪花边落边飘，越过屏幕底边后回到上方。
+    function drawSnow(flakes, foreground) {
+        const count = Math.min(flakes.length, Math.max(16, Math.round(width * height / (foreground ? 12500 : 5500))));
+        const travel = height + 16;
+        context.fillStyle = foreground ? "#f7fbffd4" : "#dcebf389";
+        for (let i = 0; i < count; i += 1) {
+            const flake = flakes[i];
+            const x = flake.x * width + Math.sin(snowTime * 0.75 + flake.phase) * (foreground ? 24 : 12);
+            const y = (flake.y * travel + snowTime * flake.fall) % travel - 8;
             context.beginPath();
-            context.arc(x * width + drift, ((y + snowTime * fall) % 1) * height, size, 0, fullTurn);
+            context.arc(x, y, flake.size, 0, fullTurn);
             context.fill();
         }
     }
@@ -229,7 +272,7 @@
             const z = facing * item.radius;
             const perspective = 680 / (680 - z);
             const x = width / 2 + Math.cos(rotated) * item.radius * perspective * scale;
-            const y = height / 2 + (item.y + z * 0.105) * perspective * scale;
+            const y = treeCenterY + (item.y + z * 0.105) * perspective * scale;
             const focused = item.button === document.activeElement;
             item.button.hidden = facing < 0.12 && !focused;
             if (item.button.hidden) continue;
@@ -257,15 +300,16 @@
         }
         if (!reducedMotion.matches) snowTime = (snowTime + elapsed) % 100000;
         context.clearRect(0, 0, width, height);
-        drawSnow();
+        drawSnow(backSnow, false);
         context.save();
-        context.translate(width / 2, height / 2);
+        context.translate(width / 2, treeCenterY);
         context.scale(scale, scale);
         drawGround();
         drawParticles(needles, false);
         drawParticles(lamps, true);
         drawStar();
         context.restore();
+        drawSnow(frontSnow, true);
         drawOrnaments();
     }
 
@@ -311,7 +355,7 @@
     window.christmasTree = { setPhotoOrnaments, setViewerOpen };
 
     settingsToggle.addEventListener("click", () => setSettingsOpen(settingsPanel.hasAttribute("inert")));
-    canvas.parentElement.addEventListener("pointerdown", () => setSettingsOpen(false));
+    scene.addEventListener("pointerdown", () => setSettingsOpen(false));
     document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape" || settingsPanel.hasAttribute("inert") || viewerOpen) return;
         setSettingsOpen(false);
