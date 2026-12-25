@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#080d20">
+    <meta name="description" content="把照片挂上会旋转的圣诞树。">
+    <title>圣诞照片树</title>
+    <link rel="stylesheet" href="styles.css?v=10">
+    <script src="tree.js?v=10" defer></script>
+    <script src="photos.js?v=10" defer></script>
+    <script src="experience.js?v=10" defer></script>
+    <script src="sound.js?v=10" defer></script>
+    <script src="gestures.js?v=10" defer></script>
+</head>
+<body>
+    <main class="layout">
+        <h1 class="visually-hidden">圣诞照片树</h1>
+        <div class="settings">
+            <button class="settings-toggle" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel">
+                <span aria-hidden="true">⚙︎</span> 设置
+            </button>
+            <section class="settings-panel" id="settings-panel" aria-label="旋转和照片设置" inert>
+                <div class="rotation">
+                    <div class="rotation__label">
+                        <label for="speed">旋转速度</label>
+                        <output id="speed-value" for="speed">0.2×</output>
+                    </div>
+                    <input id="speed" type="range" min="0" max="2.5" step="0.1" value="0.2">
+                    <div class="rotation__scale" aria-hidden="true"><span>暂停</span><span>快速</span></div>
+                    <button class="rotation-toggle" id="rotation-toggle" type="button">
+                        <span id="rotation-icon" aria-hidden="true">Ⅱ</span>
+                        <span id="rotation-label">暂停旋转</span>
+                    </button>
+                </div>
+
+                <div class="photos">
+                    <div class="photos__heading">
+                        <h2>照片</h2>
+                        <span id="photo-count"></span>
+                    </div>
+                    <div class="photo-list" id="photo-list" aria-label="树上的照片" hidden></div>
+                    <input class="visually-hidden" id="photo-input" type="file" accept="image/*,.heic,.heif" multiple tabindex="-1">
+                    <button class="import-button" id="import-button" type="button">
+                        <span aria-hidden="true">＋</span> 导入照片
+                    </button>
+                    <p class="local-note">你导入的照片仅保存在当前浏览器。</p>
+                    <p class="photo-status" id="photo-status" role="status" aria-live="polite"></p>
+                </div>
+
+                <details class="setting-group">
+                    <summary>外观</summary>
+                    <label class="setting-row">主题 <select id="theme"><option value="rose">玫瑰金</option><option value="daylight">极昼</option><option value="frost">霜雪</option><option value="dream">星梦</option><option value="pink">少女粉</option><option value="custom">自定义</option></select></label>
+                    <div class="setting-colors" id="theme-colors" hidden>
+                        <label>树体 <input id="tree-color" type="color" value="#f03d99"></label>
+                        <label>灯光 <input id="light-color" type="color" value="#ff8f2e"></label>
+                        <label>点缀 <input id="accent-color" type="color" value="#f03d99"></label>
+                        <label>天空 <input id="sky-color" type="color" value="#29a8ff"></label>
+                    </div>
+                    <label class="setting-row">背景 <select id="background"><option value="stars">星夜</option><option value="aurora">极光雪山</option><option value="village">雪夜小镇</option><option value="snow">松林雪景</option><option value="fireworks">新年烟花</option></select></label>
+                    <label class="setting-row" for="greeting-input">祝福语</label>
+                    <input id="greeting-input" type="text" maxlength="30" placeholder="写一句节日祝福">
+                    <div class="setting-actions">
+                        <button class="action-button" id="fullscreen" type="button">全屏</button>
+                        <button class="action-button" id="hide-controls" type="button">隐藏控件</button>
+                    </div>
+                </details>
+
+                <details class="setting-group" id="sound-settings">
+                    <summary>声音</summary>
+                    <label class="setting-row">背景音乐 <input id="music-enabled" type="checkbox"></label>
+                    <label class="setting-row">交互音效 <input id="effects-enabled" type="checkbox" checked></label>
+                    <div class="setting-actions">
+                        <button class="action-button" id="select-music" type="button">本地换曲</button>
+                        <button class="action-button" id="reset-music" type="button">恢复八音盒</button>
+                    </div>
+                    <input class="visually-hidden" id="music-file" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg" tabindex="-1">
+                    <p class="local-note" id="music-title">铃儿响叮当 · 1857 年谱本</p>
+                    <a class="score-credit" href="https://www.loc.gov/item/2023812429/" target="_blank" rel="noopener">1857 年公版谱本</a>
+                    <p class="photo-status" id="music-status" role="status"></p>
+                </details>
+
+                <details class="setting-group">
+                    <summary>手势与分享</summary>
+                    <button class="action-button" id="gesture-toggle" type="button" aria-pressed="false">启用摄像头手势</button>
+                    <p class="local-note" id="gesture-status" role="status">握拳聚合 · 张手散开 · 捏合选照片。画面仅在本机处理。</p>
+                    <div class="setting-actions">
+                        <button class="action-button" id="copy-link" type="button">复制网站链接</button>
+                        <button class="action-button" id="export-scene" type="button">导出分享文件</button>
+                        <button class="action-button" id="import-scene" type="button">导入分享文件</button>
+                    </div>
+                    <input class="visually-hidden" id="scene-file" type="file" accept=".json,application/json" tabindex="-1">
+                    <p class="photo-status" id="share-status" role="status"></p>
+                </details>
+            </section>
+        </div>
+
+        <div class="scene-actions" aria-label="场景快捷操作">
+            <button class="settings-toggle" id="spread-toggle" type="button" aria-pressed="false"><span aria-hidden="true">✧</span> <span id="spread-label">散开</span></button>
+            <button class="settings-toggle" id="music-toggle" type="button" aria-pressed="false"><span aria-hidden="true">♫</span> <span id="music-label">音乐</span></button>
+        </div>
+        <button class="settings-toggle reveal-controls" id="show-controls" type="button" hidden>显示控件</button>
+
+        <section class="scene" id="scene" aria-label="互动圣诞树">
+            <h2 class="scene-greeting" id="scene-greeting">圣诞快乐</h2>
+            <p class="scene-wish" id="scene-wish" hidden></p>
+            <canvas id="tree" aria-hidden="true"></canvas>
+            <div id="ornaments" class="ornaments"></div>
+            <button class="star-sparkle" id="star-sparkle" type="button" aria-label="点亮树顶星星"></button>
+            <span class="gesture-cursor" id="gesture-cursor" aria-hidden="true" hidden></span>
+            <video class="visually-hidden" id="gesture-video" playsinline muted aria-hidden="true"></video>
+            <p class="scene-hint">拖动转动 · 点击照片放大</p>
+        </section>
+    </main>
+
+    <dialog id="viewer" class="viewer" aria-labelledby="viewer-title">
+        <div class="viewer__frame">
+            <button class="viewer__close" id="close-viewer" type="button" aria-label="关闭照片" autofocus>×</button>
+            <img id="viewer-image" alt="">
+            <footer class="viewer__footer">
+                <div class="viewer__caption">
+                    <h2 id="viewer-title"></h2>
+                    <p id="viewer-source"></p>
+                </div>
+                <button class="viewer__remove" id="remove-photo" type="button" hidden>移除照片</button>
+            </footer>
+        </div>
+    </dialog>
+</body>
+</html>
