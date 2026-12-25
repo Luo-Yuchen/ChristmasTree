@@ -201,6 +201,8 @@
     get effects() { return get(effectsKey) === 'false' ? 'off' : 'on'; },
     set effects(value) { write(effectsKey, String(value !== 'off')); },
     get speed() { return rotation(); },
+    /** 网站默认播放，离线礼物继续使用导出时选择的音乐状态。 */
+    get musicOn() { return snapshot ? snapshot.musicOn === true : true; },
   };
 
   /** 首次启用时才加载开源手部识别的静态模型，图像始终由本机 Worker 处理。 */
@@ -534,18 +536,6 @@
     } catch {
       window.prompt('复制预置圣诞树链接', site);
     }
-  }
-
-  /** 离线文件如需播放音乐，等待接收者的第一次交互。 */
-  if (snapshot?.musicOn) {
-    function play(event) {
-      if (!('ready' in tree.dataset) || event.target instanceof Element && event.target.closest('#xmas-sound')) return;
-      removeEventListener('pointerup', play);
-      removeEventListener('keydown', play);
-      if (!pressed('music')) button('music')?.click();
-    }
-    addEventListener('pointerup', play);
-    addEventListener('keydown', play);
   }
 
   const exporter = button('export');

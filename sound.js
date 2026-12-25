@@ -1,7 +1,7 @@
 (() => {
     "use strict";
 
-    // 声音控件和默认八音盒音轨，初次进入时不播放也不下载音乐。
+    // 声音控件和默认八音盒音轨。
     const musicEnabled = document.querySelector("#music-enabled");
     const effectsEnabled = document.querySelector("#effects-enabled");
     const quickToggle = document.querySelector("#music-toggle");
@@ -15,6 +15,7 @@
     const effects = new Map(); // 按需创建的音效播放器。
     let localTrack; // 当前本地歌曲及其浏览器临时地址。
     let trackChanged = false; // 避免异步读取旧曲目覆盖刚选定的新曲目。
+    let playbackRequest = 0; // 忽略已被下一次手动操作替代的播放结果。
 
     player.preload = "none";
     player.loop = true;
@@ -27,8 +28,9 @@
         quickLabel.textContent = enabled ? "静音" : "音乐";
     }
 
-    // 由用户操作启动音乐，浏览器拒绝播放时保留可重试的入口。
-    function setMusic(enabled) {
+    // 启动音乐，浏览器拒绝自动播放时提示可通过首次点击重试。
+    function setMusic(enabled, automatic = false) {
+        const request = ++playbackRequest;
         syncPlayback(enabled);
         if (!enabled) {
             player.pause();
@@ -37,10 +39,25 @@
         if (!player.getAttribute("src")) player.src = localTrack?.url ?? defaultTrack;
         status.textContent = "";
         void player.play().catch((error) => {
-            if (error.name === "AbortError" || !musicEnabled.checked) return;
+            if (request !== playbackRequest || error.name === "AbortError" || !musicEnabled.checked) return;
             syncPlayback(false);
-            status.textContent = "音乐无法播放，请重试或换一首本地音乐。";
+            status.textContent = automatic && error.name === "NotAllowedError"
+                ? "点一下页面播放音乐。"
+                : "音乐无法播放，请重试或换一首本地音乐。";
         });
+    }
+
+    // 用户开始播放或手动切换后，撤掉自动播放重试。
+    function cancelAutoplay() {
+        window.removeEventListener("pointerup", retryAutoplay);
+        window.removeEventListener("keydown", retryAutoplay);
+    }
+
+    // 浏览器允许前不强制播放，在首次非音乐控件的操作中重试。
+    function retryAutoplay(event) {
+        if (event.target instanceof Element && event.target.closest("#music-toggle, #music-enabled")) return;
+        cancelAutoplay();
+        if (player.paused) setMusic(true, true);
     }
 
     // 保存本地曲目，清除后下次回到默认八音盒。
@@ -100,8 +117,14 @@
         return localTrack;
     }
 
-    quickToggle.addEventListener("click", () => setMusic(!musicEnabled.checked));
-    musicEnabled.addEventListener("change", () => setMusic(musicEnabled.checked));
+    quickToggle.addEventListener("click", () => {
+        cancelAutoplay();
+        setMusic(!musicEnabled.checked);
+    });
+    musicEnabled.addEventListener("change", () => {
+        cancelAutoplay();
+        setMusic(musicEnabled.checked);
+    });
     effectsEnabled.addEventListener("change", () => {
         if (!effectsEnabled.checked) effects.forEach((audio) => { audio.pause(); });
         try { localStorage.setItem("christmas-tree-effects", String(effectsEnabled.checked)); } catch { /* 仅影响本次访问。 */ }
@@ -122,11 +145,16 @@
         });
     });
 
-    // 本地换曲与音效偏好独立恢复，背景音乐始终等待访客开启。
+    // 本地换曲与音效偏好独立恢复，背景音乐默认开启。
     try { effectsEnabled.checked = localStorage.getItem("christmas-tree-effects") !== "false"; } catch { /* 默认开启音效。 */ }
     if ("indexedDB" in window) void musicStorage("readonly", (store) => store.get("local")).then((record) => {
         if (record && !trackChanged) applyTrack(record);
     }, () => { /* 默认曲目仍可正常播放。 */ });
+
+    player.addEventListener("playing", cancelAutoplay, { once: true });
+    window.addEventListener("pointerup", retryAutoplay);
+    window.addEventListener("keydown", retryAutoplay);
+    setMusic(true, true);
 
     window.christmasSound = { playEffect, getLocalTrack, setLocalTrack };
 })();

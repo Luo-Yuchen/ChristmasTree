@@ -2984,6 +2984,12 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
       this.#track = void 0;
       this.#buffer = void 0;
     }
+    /** 取得浏览器播放许可，首次操作时可以在树还未画好之前解锁声音。 */
+    async unlock() {
+      this.#mixer ??= new Mixer();
+      const { context } = this.#mixer;
+      if (context.state !== "running") await context.resume();
+    }
     /** 从用户交互启动音频，再播放自定义曲目或调度八音盒。 */
     async start() {
       if (this.#playing) return;
@@ -2992,7 +2998,8 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
       const selection = this.#selection;
       this.#playing = true;
       try {
-        await context.resume();
+        await this.unlock();
+        if (!this.#playing || selection !== this.#selection) return;
         if (this.#track) {
           const buffer = this.#buffer ?? await context.decodeAudioData(await this.#track.arrayBuffer());
           if (!this.#playing || selection !== this.#selection) return;
@@ -3239,6 +3246,8 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
     #animation = 0;
     #lastTime = 0;
     #noticeTimer = 0;
+    /** 等待浏览器允许自动播放时使用的可撤销监听。 */
+    #autoplay;
     attributeChangedCallback() {
       this.#applyTheme();
     }
@@ -3247,11 +3256,13 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
       this.#press("effects", this.#sound.effects);
       this.#canvas = this.querySelector("[data-tree-canvas]");
       if (!this.#canvas) return;
+      const autoplay = this.#waitForAutoplay();
       const fonts = loadCardFonts().catch(() => {
       });
       this.#renderer = await Renderer.create(this.#canvas, createParticles(this.#detail.density, FLAMES));
       if (!this.#renderer) {
         this.dataset.fallback = "";
+        this.#cancelAutoplay();
         return;
       }
       if (!this.#palette) this.#applyTheme();
@@ -3274,9 +3285,16 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
         this.toggleAttribute("data-track", this.#sound.custom);
       } catch {
       }
+      // 等待本地曲目加载完成再开始播放，避免先放八音盒再切歌。
+      if (autoplay) void autoplay.then((allowed) => {
+        if (!allowed || !this.#autoplay || !this.isConnected) return;
+        this.#cancelAutoplay();
+        return this.#startMusic().catch(() => {});
+      });
     }
     disconnectedCallback() {
       this.#stop();
+      this.#cancelAutoplay();
       this.#listeners?.abort();
       this.#hand?.stop();
       this.#sound.stop();
@@ -3579,8 +3597,31 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
       this.#notify([MESSAGES.added(hung), tooLarge || full].filter(Boolean).join("，"));
     }
     // 声音
+    /** 优先尝试自动播放；若浏览器要求交互，在第一次点按或按键时解锁。 */
+    #waitForAutoplay() {
+      if (!globalThis.christmasSettings.musicOn) return;
+      this.#autoplay = new AbortController();
+      const { signal } = this.#autoplay;
+      return new Promise((resolve) => {
+        const resume = () => this.#sound.unlock().then(() => resolve(!signal.aborted), () => {});
+        const interact = (event) => {
+          if (event.target instanceof Element && event.target.closest('[data-action="music"], [data-action="track"], [data-action="default-track"]')) return;
+          void resume();
+        };
+        signal.addEventListener("abort", () => resolve(false), { once: true });
+        addEventListener("pointerup", interact, { signal, capture: true });
+        addEventListener("keydown", interact, { signal, capture: true });
+        void resume();
+      });
+    }
+    /** 用户手动播放、停止或换曲后，由用户的操作决定播放状态。 */
+    #cancelAutoplay() {
+      this.#autoplay?.abort();
+      this.#autoplay = void 0;
+    }
     async #changeTrack(file) {
       if (!/\.(mp3|m4a|aac|wav)$/i.test(file.name) && !/^audio\/(mpeg|mp3|mp4|x-m4a|aac|wav|x-wav|wave)$/i.test(file.type)) return this.#notify(MESSAGES.musicFormat);
+      this.#cancelAutoplay();
       try {
         await this.#sound.setTrack(file);
       } catch {
@@ -3592,6 +3633,7 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
       await this.#playTrack(MESSAGES.music);
     }
     async #restoreTrack() {
+      this.#cancelAutoplay();
       await this.#sound.clearTrack();
       deleteTrack().catch(() => {
       });
@@ -3601,7 +3643,7 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
     async #startMusic() {
       await this.#sound.start();
       this.#sound.duck(this.#gallery.audible);
-      this.#press("music", true);
+      this.#press("music", this.#sound.playing);
     }
     async #playTrack(message) {
       try {
@@ -3613,6 +3655,7 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
       }
     }
     async #toggleMusic() {
+      this.#cancelAutoplay();
       if (this.#sound.playing) {
         this.#sound.stop();
         this.#press("music", false);
