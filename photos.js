@@ -170,6 +170,7 @@
         removeButton.hidden = !photo.personal;
         window.christmasTree.setViewerOpen(true);
         viewer.showModal();
+        window.christmasSound?.playEffect("paper");
         animatePhotoZoom(sourceRect, source);
 
         if (!fullImage) return;
@@ -182,6 +183,7 @@
     // 从当前画面反放原动画，缩回挂件后再关闭查看器。
     function closePhoto() {
         if (!viewer.open || viewer.classList.contains("is-closing")) return;
+        window.christmasSound?.playEffect("paper");
         if (!viewerAnimation?.currentTime || matchMedia("(prefers-reduced-motion: reduce)").matches) {
             viewer.close();
             return;
@@ -309,6 +311,38 @@
             status.textContent = "当前浏览器的照片存储不可用，仍可查看预置照片。";
         }
     }
+
+    // 读取当前浏览器导入的照片，供分享文件打包使用。
+    function exportPersonalPhotos() {
+        return database ? photoTransaction("readonly", (store) => store.getAll()) : Promise.resolve([]);
+    }
+
+    // 在一个事务中加入分享文件中的照片，保留现有照片与原始网页副本。
+    async function importSharedPhotos(entries) {
+        if (!entries.length) return 0;
+        if (!database || importing) throw new Error("当前无法写入照片");
+        importing = true;
+        importButton.disabled = true;
+        try {
+            const records = entries.slice(0, Math.max(0, maxPhotos - personalPhotos.length)).map((entry, index) => ({
+                id: crypto.randomUUID(), name: entry.name, createdAt: Date.now() + index,
+                image: entry.image, thumbnail: entry.thumbnail
+            }));
+            if (!records.length) return 0;
+            await photoTransaction("readwrite", (store) => {
+                for (const item of records.slice(0, -1)) store.add(item);
+                return store.add(records.at(-1));
+            });
+            personalPhotos.push(...records.map(toPersonalPhoto));
+            renderPhotos();
+            return records.length;
+        } finally {
+            importing = false;
+            importButton.disabled = false;
+        }
+    }
+
+    window.christmasPhotos = { exportPersonalPhotos, importSharedPhotos };
 
     // 设置第一次展开前隐藏列表，避免触发额外的缩略图请求。
     document.querySelector("#settings-toggle").addEventListener("click", () => { photoList.hidden = false; }, { once: true });
