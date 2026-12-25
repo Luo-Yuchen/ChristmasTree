@@ -4,6 +4,9 @@
     const canvas = document.querySelector("#tree");
     const context = canvas.getContext("2d");
     const ornamentLayer = document.querySelector("#ornaments");
+    // 设置入口和面板共用同一个展开状态。
+    const settingsToggle = document.querySelector("#settings-toggle");
+    const settingsPanel = document.querySelector("#settings-panel");
     const rotationToggle = document.querySelector("#rotation-toggle");
     const rotationIcon = document.querySelector("#rotation-icon");
     const rotationLabel = document.querySelector("#rotation-label");
@@ -90,11 +93,12 @@
     /** @type {Ornament[]} 当前照片的挂件位置。 */
     let ornaments = [];
 
-    // 调整画布像素密度并在窄屏上保持整棵树可见。
+    // 按页面宽高等比例缩放树和挂件，保留树顶和底座的显示空间。
     function resizeTree() {
         width = canvas.clientWidth;
         height = canvas.clientHeight;
-        scale = Math.min(width / 455, height / 563);
+        scale = Math.min(width / 455, height / 580);
+        ornamentLayer.style.setProperty("--ornament-width", `${Math.max(55, 65 * scale)}px`);
         const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.75);
         canvas.width = Math.round(width * pixelRatio);
         canvas.height = Math.round(height * pixelRatio);
@@ -220,7 +224,7 @@
             const z = facing * item.radius;
             const perspective = 680 / (680 - z);
             const x = width / 2 + Math.cos(rotated) * item.radius * perspective * scale;
-            const y = height * 0.51 + (item.y + z * 0.105) * perspective * scale;
+            const y = height / 2 + (item.y + z * 0.105) * perspective * scale;
             const focused = item.button === document.activeElement;
             item.button.hidden = facing < 0.12 && !focused;
             if (item.button.hidden) continue;
@@ -245,7 +249,7 @@
         context.clearRect(0, 0, width, height);
         drawSnow();
         context.save();
-        context.translate(width / 2, height * 0.51);
+        context.translate(width / 2, height / 2);
         context.scale(scale, scale);
         drawGround();
         drawParticles(needles, false);
@@ -268,7 +272,21 @@
         viewerOpen = open;
     }
 
+    // 切换设置面板，并同步按钮的展开状态。
+    function setSettingsOpen(open) {
+        settingsPanel.hidden = !open;
+        settingsToggle.setAttribute("aria-expanded", String(open));
+    }
+
     window.christmasTree = { setPhotoOrnaments, setViewerOpen };
+
+    settingsToggle.addEventListener("click", () => setSettingsOpen(settingsPanel.hidden));
+    canvas.parentElement.addEventListener("pointerdown", () => setSettingsOpen(false));
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || settingsPanel.hidden || viewerOpen) return;
+        setSettingsOpen(false);
+        settingsToggle.focus();
+    });
 
     if (!context) {
         rotationToggle.disabled = true;

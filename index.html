@@ -2,62 +2,55 @@
 <html lang="zh-CN">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#101b17">
     <meta name="description" content="把照片挂上会旋转的圣诞树。">
     <title>圣诞照片树</title>
-    <link rel="stylesheet" href="styles.css?v=2">
-    <script src="tree.js?v=2" defer></script>
-    <script src="photos.js?v=2" defer></script>
+    <link rel="stylesheet" href="styles.css?v=3">
+    <script src="tree.js?v=3" defer></script>
+    <script src="photos.js?v=3" defer></script>
 </head>
 <body>
-    <header class="site-header">
-        <div class="site-header__inner">
-            <span class="brand-mark" aria-hidden="true">✧</span>
-            <span>圣诞照片树</span>
-        </div>
-    </header>
-
     <main class="layout">
-        <section class="intro" aria-labelledby="page-title">
-            <h1 id="page-title">把回忆挂上<span>圣诞树。</span></h1>
-            <p>一棵会旋转的树，挂着这个冬天的照片。</p>
-        </section>
+        <h1 class="visually-hidden">圣诞照片树</h1>
+        <div class="settings">
+            <button class="settings-toggle" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel">
+                <span aria-hidden="true">⚙︎</span> 设置
+            </button>
+            <section class="settings-panel" id="settings-panel" aria-label="旋转和照片设置" hidden>
+                <div class="rotation">
+                    <div class="rotation__label">
+                        <label for="speed">旋转速度</label>
+                        <output id="speed-value" for="speed">1.0×</output>
+                    </div>
+                    <input id="speed" type="range" min="0" max="2.5" step="0.1" value="1">
+                    <div class="rotation__scale" aria-hidden="true"><span>暂停</span><span>快速</span></div>
+                    <button class="rotation-toggle" id="rotation-toggle" type="button">
+                        <span id="rotation-icon" aria-hidden="true">Ⅱ</span>
+                        <span id="rotation-label">暂停旋转</span>
+                    </button>
+                </div>
+
+                <div class="photos">
+                    <div class="photos__heading">
+                        <h2>照片</h2>
+                        <span id="photo-count"></span>
+                    </div>
+                    <div class="photo-list" id="photo-list" aria-label="树上的照片"></div>
+                    <input class="visually-hidden" id="photo-input" type="file" accept="image/*,.heic,.heif" multiple tabindex="-1">
+                    <button class="import-button" id="import-button" type="button">
+                        <span aria-hidden="true">＋</span> 导入照片
+                    </button>
+                    <p class="local-note">你导入的照片仅保存在当前浏览器。</p>
+                    <p class="photo-status" id="photo-status" role="status" aria-live="polite"></p>
+                </div>
+            </section>
+        </div>
 
         <section class="scene" id="scene" aria-label="互动圣诞树">
             <canvas id="tree" aria-hidden="true"></canvas>
             <div id="ornaments" class="ornaments"></div>
-            <button class="scene-import" type="button" data-photo-import>＋ 导入照片</button>
-            <button class="scene-toggle" id="rotation-toggle" type="button">
-                <span id="rotation-icon" aria-hidden="true">Ⅱ</span>
-                <span id="rotation-label">暂停旋转</span>
-            </button>
             <p class="scene-hint">拖动转动 · 点击照片放大</p>
-        </section>
-
-        <section class="controls" aria-label="旋转和照片设置">
-            <div class="rotation">
-                <div class="rotation__label">
-                    <label for="speed">旋转速度</label>
-                    <output id="speed-value" for="speed">1.0×</output>
-                </div>
-                <input id="speed" type="range" min="0" max="2.5" step="0.1" value="1">
-                <div class="rotation__scale" aria-hidden="true"><span>暂停</span><span>快速</span></div>
-            </div>
-
-            <div class="photos">
-                <div class="photos__heading">
-                    <h2>照片</h2>
-                    <span id="photo-count"></span>
-                </div>
-                <div class="photo-list" id="photo-list" aria-label="树上的照片"></div>
-                <input class="visually-hidden" id="photo-input" type="file" accept="image/*,.heic,.heif" multiple tabindex="-1">
-                <button class="import-button" id="import-button" type="button" data-photo-import>
-                    <span aria-hidden="true">＋</span> 导入照片
-                </button>
-                <p class="local-note">你导入的照片仅保存在当前浏览器。</p>
-                <p class="photo-status" id="photo-status" role="status" aria-live="polite"></p>
-            </div>
         </section>
     </main>
 

@@ -5,8 +5,6 @@
     const photoCount = document.querySelector("#photo-count");
     const photoInput = document.querySelector("#photo-input");
     const importButton = document.querySelector("#import-button");
-    // 手机场景和照片列表上的导入按钮共用同一个文件选择器。
-    const importButtons = document.querySelectorAll("[data-photo-import]");
     const status = document.querySelector("#photo-status");
     const viewer = document.querySelector("#viewer");
     const viewerImage = document.querySelector("#viewer-image");
@@ -157,11 +155,6 @@
         }, () => { /* 大图加载失败时保留已显示的缩略图。 */ });
     }
 
-    // 同步照片列表和手机场景中的导入按钮状态。
-    function setImportDisabled(disabled) {
-        importButtons.forEach((button) => { button.disabled = disabled; });
-    }
-
     // 按显示用途缩放图片，在手机上限制照片解码后的内存占用。
     function toImageBlob(image, maxEdge) {
         const canvas = document.createElement("canvas");
@@ -195,7 +188,7 @@
     async function importPhotos(files) {
         if (!database || importing || files.length === 0) return;
         importing = true;
-        setImportDisabled(true);
+        importButton.disabled = true;
         status.textContent = "正在导入照片…";
         let added = 0;
         let rejected = 0;
@@ -238,7 +231,7 @@
             ].filter(Boolean).join("。") + "。";
         } finally {
             importing = false;
-            setImportDisabled(false);
+            importButton.disabled = false;
         }
     }
 
@@ -265,19 +258,19 @@
     // 预置照片立即可用，随后读取本设备存下来的照片。
     async function initializePhotos() {
         renderPhotos();
-        setImportDisabled(true);
+        importButton.disabled = true;
         try {
             database = await openPhotoDatabase();
             const records = await photoTransaction("readonly", (store) => store.getAll());
             personalPhotos = records.sort((a, b) => a.createdAt - b.createdAt).map(toPersonalPhoto);
             if (personalPhotos.length > 0) renderPhotos();
-            setImportDisabled(false);
+            importButton.disabled = false;
         } catch {
             status.textContent = "当前浏览器的照片存储不可用，仍可查看预置照片。";
         }
     }
 
-    importButtons.forEach((button) => button.addEventListener("click", () => photoInput.click()));
+    importButton.addEventListener("click", () => photoInput.click());
     photoInput.addEventListener("change", () => {
         const files = Array.from(photoInput.files);
         photoInput.value = "";
@@ -294,7 +287,8 @@
         activePhoto = undefined;
         // 浏览器通常会恢复焦点，只有焦点丢失时才手动补回。
         if (document.activeElement === document.body) {
-            if (opener?.isConnected) opener.focus();
+            if (opener?.isConnected && !opener.closest("[hidden]")) opener.focus();
+            else if (importButton.closest("[hidden]")) document.querySelector("#settings-toggle").focus();
             else importButton.focus();
         }
     });
