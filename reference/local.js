@@ -255,7 +255,7 @@
   new MutationObserver(fallback).observe(tree, { attributes: true, attributeFilter: ['data-fallback'] });
 
   // 原站的界面状态与片头动画，由本地设置提供数据。
-  
+
   const GREETING = 'xmas-greeting';
   const THEME = 'xmas-theme';
   const PALETTE = 'xmas-palette';
@@ -468,15 +468,20 @@
     note('正在打包照片、音乐和手势资源…', true);
     const close = '</' + 'script>';
     const escapeScript = (source) => source.replace(/<\/script/gi, '<\\/script');
+    // 与当前页面使用同一版本的素材，便于浏览器缓存更新。
+    const styleUrl = document.querySelector('[data-embed-style]').href;
+    const localUrl = document.querySelector('[data-embed-local]').src;
+    const stageUrl = document.querySelector('[data-embed-stage]').src;
+    const handModule = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports['@xmas/gesture'];
     try {
       const [items, music, shell, css, local, stage, gesture, hand, license] = await Promise.all([
         globalThis.christmasShelf.loadPhotos(),
         globalThis.christmasShelf.loadTrack(),
         fetchAsset('./').then((r) => r.text()),
-        fetchAsset('reference/app.css?v=4').then((r) => r.text()),
-        fetchAsset('reference/local.js?v=4').then((r) => r.text()),
-        fetchAsset('reference/tree.js?v=4').then((r) => r.text()),
-        inlineAsset('reference/gesture.js?v=4'),
+        fetchAsset(styleUrl).then((r) => r.text()),
+        fetchAsset(localUrl).then((r) => r.text()),
+        fetchAsset(stageUrl).then((r) => r.text()),
+        inlineAsset(handModule),
         Promise.all(handFiles.map(async (name, index) => dataUrl(await handAsset(name, index)))).catch(() => null),
         fetchAsset('reference/LICENSE.txt').then((r) => r.text()),
       ]);
@@ -497,7 +502,7 @@
         id: Date.now().toString(36),
       };
       const fontLinks = [...new Set([...css.matchAll(/url\("(\.\.?\/[^"]+)"\)/g)].map((match) => match[1]))];
-      const fonts = await Promise.all(fontLinks.map(async (url) => [url, await inlineAsset(new URL(url, new URL('reference/app.css', location.href)))]));
+      const fonts = await Promise.all(fontLinks.map(async (url) => [url, await inlineAsset(new URL(url, styleUrl))]));
       const embeddedStyle = fonts.reduce((style, [url, data]) => style.replaceAll(url, data), css);
       const html = shell
         .replace(/<link[^>]+data-embed-style[^>]*>/, () => '<style>' + embeddedStyle + '</style>')

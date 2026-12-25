@@ -1273,9 +1273,16 @@ xmas-tree #xmas-settings:popover-open {
   letter-spacing: .18em;
   text-shadow: 0 0 12px currentColor;
 }
-.classic-link { color: var(--gold); }
+.classic-link {
+  color: var(--gold);
+  pointer-events: auto;
+}
 .score-link { text-decoration: none; }
 .menu [hidden] { display: none !important; }
+@media (width<=40rem) {
+  /* 手机端给左上角的设置按钮留出完整高度。 */
+  .stage:not([data-opening]) .intro[data-ui-stage] { top: 6.25rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   #xmas-settings[data-ui-toolbar] { transition: none; }
 }
