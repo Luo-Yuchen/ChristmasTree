@@ -3557,6 +3557,8 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
       }
       this.dataset.hand = "loading";
       this.#notify(MESSAGES.loading, true);
+      // 初始化识别模型时暂停 GPU 重绘，避免在高开销场景里拖慢 Worker。
+      this.#stop();
       try {
         const { HandTracker } = await import("@xmas/gesture");
         this.#hand = await HandTracker.start(this.querySelector("[data-hand-video]"));
@@ -3566,6 +3568,8 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
       } catch (error) {
         delete this.dataset.hand;
         this.#notify(MESSAGES[error.reason] ?? MESSAGES.model);
+      } finally {
+        if (this.isConnected && !document.hidden) this.#start();
       }
     }
     /** 手离开了画面 */
