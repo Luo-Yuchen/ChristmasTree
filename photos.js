@@ -26,13 +26,18 @@
      * @property {boolean} personal 是否为当前浏览器导入的照片。
      */
 
-    // 修改这里的标题和路径，可以替换所有访客都能看到的预置照片。
+    // 按文件编号加载婚礼照片，列表和挂件用缩略图，放大时再加载大图。
     /** @type {Photo[]} 网站随附的公开照片。 */
-    const presets = [
-        { id: "cabin", name: "雪夜木屋", src: "photos/cabin.jpg", thumbnail: "photos/cabin.jpg", personal: false },
-        { id: "street", name: "冬日街灯", src: "photos/street.jpg", thumbnail: "photos/street.jpg", personal: false },
-        { id: "bauble", name: "松枝上的红色挂饰", src: "photos/bauble.jpg", thumbnail: "photos/bauble.jpg", personal: false }
-    ];
+    const presets = Array.from({ length: 16 }, (_, index) => {
+        const number = String(index + 1).padStart(2, "0");
+        return {
+            id: `wedding-${number}`,
+            name: `我们结婚啦 · ${number}`,
+            src: `photos/wedding/${number}.jpg`,
+            thumbnail: `photos/wedding/${number}-thumb.jpg`,
+            personal: false
+        };
+    });
 
     /**
      * @typedef {Object} PhotoRecord 保存在浏览器中的个人照片。
