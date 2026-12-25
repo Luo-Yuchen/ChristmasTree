@@ -2752,7 +2752,8 @@ const ${type} ${name}[${count}] = ${type}[](${items.map((item) => `${type}(${fix
     return [...lead, ...accompaniment].sort((a, b) => a.beat - b.beat);
   });
   // 按参考站顺序收录已核验公版谱本的曲目；1935 年版《祝你圣诞快乐》暂不收录。
-  var CAROLS = [{ bpm: 152, sleigh: true, notes, length: bars.length * 4 }];
+  // 放慢八音盒的拍速，让密集的铃音有更多时间衰减。
+  var CAROLS = [{ bpm: 108, sleigh: true, notes, length: bars.length * 4 }];
 
   // .parity-work/src/sound/mixer.js
   var REPEATS = 2;
