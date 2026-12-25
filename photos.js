@@ -52,6 +52,8 @@
     let personalPhotos = [];
     /** @type {Photo | undefined} 当前放大查看的照片。 */
     let activePhoto;
+    /** @type {Animation | undefined} 查看器的放大动画，关闭时反向播放。 */
+    let viewerAnimation;
     // 关闭查看器后还原焦点的位置，并防止正在进行的导入重复提交。
     let opener;
     let importing = false;
@@ -121,10 +123,10 @@
             const scale = Math.min(0.8, sourceRect.width / viewerRect.width, sourceRect.height / viewerRect.height);
             start = `translate(${x}px, ${y}px) scale(${scale})`;
         }
-        viewer.animate([
+        viewerAnimation = viewer.animate([
             { transform: start, opacity: 0.55 },
             { transform: "none", opacity: 1 }
-        ], { duration: 380, easing: "cubic-bezier(0.22, 0.8, 0.24, 1)", fill: "backwards" });
+        ], { duration: 380, easing: "cubic-bezier(0.22, 0.8, 0.24, 1)", fill: "both" });
     }
 
     // 先用缩略图开始放大，大图解码后在相同尺寸下替换。
@@ -135,7 +137,9 @@
         const aspect = hasThumbnail ? thumbnail.naturalWidth / thumbnail.naturalHeight : 1.5;
         activePhoto = photo;
         opener = source;
-        viewer.getAnimations().forEach((animation) => animation.cancel());
+        viewerAnimation?.cancel();
+        viewerAnimation = undefined;
+        viewer.classList.remove("is-closing");
         viewer.style.setProperty("--photo-ratio", aspect);
         viewerImage.src = hasThumbnail ? photo.thumbnail : photo.src;
         viewerImage.alt = photo.name;
@@ -151,8 +155,24 @@
         fullImage.src = photo.src;
         // 快速切换或关闭时，避免迟到的大图覆盖当前照片。
         void fullImage.decode().then(() => {
-            if (viewer.open && activePhoto === photo) viewerImage.src = photo.src;
+            if (viewer.open && !viewer.classList.contains("is-closing") && activePhoto === photo) viewerImage.src = photo.src;
         }, () => { /* 大图加载失败时保留已显示的缩略图。 */ });
+    }
+
+    // 从当前画面反放原动画，缩回挂件后再关闭查看器。
+    function closePhoto() {
+        if (!viewer.open || viewer.classList.contains("is-closing")) return;
+        if (!viewerAnimation?.currentTime || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            viewer.close();
+            return;
+        }
+
+        viewer.classList.add("is-closing");
+        const animation = viewerAnimation;
+        animation.reverse();
+        void animation.finished.then(() => {
+            if (viewer.open && viewerAnimation === animation) viewer.close();
+        }, () => { /* 查看器提前关闭时，动画会被取消。 */ });
     }
 
     // 按显示用途缩放图片，在手机上限制照片解码后的内存占用。
@@ -238,7 +258,7 @@
     // 移除个人照片并释放其临时显示地址。
     async function removeActivePhoto() {
         const photo = activePhoto;
-        if (!photo?.personal) return;
+        if (!photo?.personal || viewer.classList.contains("is-closing")) return;
         removeButton.disabled = true;
         try {
             await photoTransaction("readwrite", (store) => store.delete(photo.id));
@@ -276,12 +296,25 @@
         photoInput.value = "";
         void importPhotos(files);
     });
-    closeViewer.addEventListener("click", () => viewer.close());
+    closeViewer.addEventListener("click", closePhoto);
     viewer.addEventListener("click", (event) => {
-        if (event.target === viewer) viewer.close();
+        if (event.target === viewer) closePhoto();
+    });
+    // 拦截 Esc 的默认关闭，让键盘关闭也播放缩回动画。
+    viewer.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        closePhoto();
+    });
+    viewer.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        closePhoto();
     });
     viewer.addEventListener("close", () => {
         if (viewer.open) return;
+        viewerAnimation?.cancel();
+        viewerAnimation = undefined;
+        viewer.classList.remove("is-closing");
         viewerImage.removeAttribute("src");
         window.christmasTree.setViewerOpen(false);
         activePhoto = undefined;

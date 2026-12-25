@@ -187,6 +187,7 @@ button:disabled { cursor: wait; opacity: .65; }
     color: var(--text);
 }
 .viewer::backdrop { background: #050c08df; }
+.viewer.is-closing { pointer-events: none; }
 .viewer__frame { position: relative; min-width: min(295px, 100%); }
 .viewer img {
     display: block;
@@ -205,12 +206,12 @@ button:disabled { cursor: wait; opacity: .65; }
 .viewer__footer h2 { margin: 0; font-size: 15px; }
 .viewer__footer p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 
-/* 背景随照片放大淡入，跟随系统减少动效的设置。 */
+/* 背景随照片打开和收起淡入淡出，跟随系统减少动效的设置。 */
 @media (prefers-reduced-motion: no-preference) {
-    .viewer[open]::backdrop { animation: photo-backdrop-in 260ms ease-out both; }
-}
-@keyframes photo-backdrop-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    .viewer::backdrop { transition: opacity 260ms ease-out; }
+    .viewer.is-closing::backdrop { opacity: 0; transition-duration: 230ms; }
+    @starting-style {
+        .viewer[open]::backdrop { opacity: 0; }
+    }
 }
 
