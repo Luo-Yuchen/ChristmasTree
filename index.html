@@ -7,8 +7,8 @@
     <meta name="description" content="把照片挂上会旋转的圣诞树。">
     <title>圣诞照片树</title>
     <link rel="stylesheet" href="styles.css?v=7">
-    <script src="tree.js?v=7" defer></script>
-    <script src="photos.js?v=7" defer></script>
+    <script src="tree.js?v=8" defer></script>
+    <script src="photos.js?v=8" defer></script>
 </head>
 <body>
     <main class="layout">
@@ -36,7 +36,7 @@
                         <h2>照片</h2>
                         <span id="photo-count"></span>
                     </div>
-                    <div class="photo-list" id="photo-list" aria-label="树上的照片"></div>
+                    <div class="photo-list" id="photo-list" aria-label="树上的照片" hidden></div>
                     <input class="visually-hidden" id="photo-input" type="file" accept="image/*,.heic,.heif" multiple tabindex="-1">
                     <button class="import-button" id="import-button" type="button">
                         <span aria-hidden="true">＋</span> 导入照片

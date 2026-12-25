@@ -31,8 +31,8 @@
         return {
             id: `wedding-${number}`,
             name: `我们结婚啦 · ${number}`,
-            src: `photos/wedding/${number}.jpg?v=2`,
-            thumbnail: `photos/wedding/${number}-thumb.jpg?v=2`,
+            src: `photos/wedding/${number}.jpg?v=3`,
+            thumbnail: `photos/wedding/${number}-thumb.jpg?v=3`,
             personal: false
         };
     });
@@ -102,6 +102,8 @@
             tile.setAttribute("aria-label", `放大查看：${photo.name}`);
             tile.addEventListener("click", () => openPhoto(photo, tile));
             image.alt = "";
+            image.loading = "lazy";
+            image.decoding = "async";
             image.src = photo.thumbnail;
             tile.append(image);
             return tile;
@@ -148,12 +150,19 @@
         const sourceRect = thumbnail?.getBoundingClientRect();
         const hasThumbnail = Boolean(thumbnail?.naturalWidth && thumbnail.naturalHeight);
         const aspect = hasThumbnail ? thumbnail.naturalWidth / thumbnail.naturalHeight : 1.5;
+        // 点击后立即优先请求大图，动画期间先显示已加载的缩略图。
+        const fullImage = hasThumbnail && photo.src !== photo.thumbnail ? new Image() : null;
+        if (fullImage) {
+            fullImage.fetchPriority = "high";
+            fullImage.src = photo.src;
+        }
         activePhoto = photo;
         opener = source;
         viewerAnimation?.cancel();
         viewerAnimation = undefined;
         viewer.classList.remove("is-closing");
         viewer.style.setProperty("--photo-ratio", aspect);
+        viewerImage.fetchPriority = "high";
         viewerImage.src = hasThumbnail ? photo.thumbnail : photo.src;
         viewerImage.alt = photo.name;
         viewerTitle.textContent = photo.name;
@@ -163,9 +172,7 @@
         viewer.showModal();
         animatePhotoZoom(sourceRect, source);
 
-        if (!hasThumbnail || photo.src === photo.thumbnail) return;
-        const fullImage = new Image();
-        fullImage.src = photo.src;
+        if (!fullImage) return;
         // 快速切换或关闭时，避免迟到的大图覆盖当前照片。
         void fullImage.decode().then(() => {
             if (viewer.open && !viewer.classList.contains("is-closing") && activePhoto === photo) viewerImage.src = photo.src;
@@ -303,6 +310,8 @@
         }
     }
 
+    // 设置第一次展开前隐藏列表，避免触发额外的缩略图请求。
+    document.querySelector("#settings-toggle").addEventListener("click", () => { photoList.hidden = false; }, { once: true });
     importButton.addEventListener("click", () => photoInput.click());
     photoInput.addEventListener("change", () => {
         const files = Array.from(photoInput.files);

@@ -87,6 +87,7 @@
     /**
      * @typedef {Object} Ornament 布置在树枝上的照片挂件。
      * @property {HTMLButtonElement} button 可以放大照片的按钮。
+     * @property {string} pendingThumbnail 转到前侧时才加载的缩略图地址。
      * @property {number} y 挂件的垂直坐标。
      * @property {number} radius 挂件离树干的距离。
      * @property {number} azimuth 挂件沿树干的方位角。
@@ -205,10 +206,12 @@
             button.hidden = true;
             button.addEventListener("click", () => openPhoto(photo, button));
             image.alt = "";
-            image.src = photo.thumbnail;
+            image.decoding = "async";
+            if (preset) image.fetchPriority = "high";
             button.append(image);
             return {
                 button,
+                pendingThumbnail: photo.thumbnail,
                 y,
                 radius: branchRadius((y + 222) / 415) + 12,
                 azimuth: preset ? preset[1] : index * 2.39996,
@@ -230,6 +233,11 @@
             const focused = item.button === document.activeElement;
             item.button.hidden = facing < 0.12 && !focused;
             if (item.button.hidden) continue;
+            // 背面的照片转到前侧后再加载，首屏先显示朝前的挂件。
+            if (item.pendingThumbnail) {
+                item.button.firstElementChild.src = item.pendingThumbnail;
+                item.pendingThumbnail = "";
+            }
             item.button.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${item.tilt}deg) scale(${0.78 + Math.max(0, facing) * 0.22})`;
             item.button.style.zIndex = focused ? 190 : String(1 + Math.round(Math.max(0, facing) * 100));
         }
