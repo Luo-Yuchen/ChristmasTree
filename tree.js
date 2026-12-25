@@ -12,6 +12,8 @@
     const rotationLabel = document.querySelector("#rotation-label");
     const speed = document.querySelector("#speed");
     const speedValue = document.querySelector("#speed-value");
+    // 保存当前浏览器里上次选定的旋转倍率。
+    const rotationSpeedKey = "christmas-tree-rotation-speed";
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     const fullTurn = Math.PI * 2;
     const pineColors = ["#244c38", "#326149", "#3e7456", "#4a8562", "#5b9470", "#75a785", "#a0b99a"];
@@ -22,7 +24,7 @@
     let height = 0;
     let scale = 1;
     let angle = 0;
-    let rotationSpeed = Number(speed.value);
+    let rotationSpeed = readRotationSpeed();
     let rotationEnabled = !reducedMotion.matches;
     let viewerOpen = false;
 
@@ -259,6 +261,26 @@
         drawOrnaments();
     }
 
+    // 首次访问或本地记录无效时，使用滑杆的默认倍率。
+    function readRotationSpeed() {
+        speed.value = speed.defaultValue;
+        try {
+            const saved = localStorage.getItem(rotationSpeedKey);
+            const value = Number(saved);
+            if (saved?.trim() && value >= Number(speed.min) && value <= Number(speed.max)) {
+                speed.value = String(value);
+            }
+        } catch { /* 本地存储不可用时使用默认倍率。 */ }
+        return Number(speed.value);
+    }
+
+    // 记住选定的倍率，存储受限时仍可在当前页面调速。
+    function saveRotationSpeed() {
+        try {
+            localStorage.setItem(rotationSpeedKey, speed.value);
+        } catch { /* 浏览器可能禁止本地存储。 */ }
+    }
+
     // 同步调速滑杆、倍率显示和暂停按钮。
     function updateRotationControls() {
         const isRotating = rotationEnabled && rotationSpeed > 0;
@@ -299,12 +321,14 @@
         if (rotationEnabled && rotationSpeed === 0) {
             speed.value = speed.defaultValue;
             rotationSpeed = Number(speed.value);
+            saveRotationSpeed();
         }
         updateRotationControls();
     });
     speed.addEventListener("input", () => {
         rotationSpeed = Number(speed.value);
         rotationEnabled = rotationSpeed > 0;
+        saveRotationSpeed();
         updateRotationControls();
     });
     reducedMotion.addEventListener("change", (event) => {

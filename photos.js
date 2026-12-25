@@ -111,8 +111,8 @@
         window.christmasTree.setPhotoOrnaments(photos, openPhoto);
     }
 
-    // 以大图中心对齐缩略图，打开和缩回共用一条平缓的动画轨迹。
-    function animatePhotoZoom(sourceRect) {
+    // 从缩略图的位置和倾角展开，打开与缩回沿用同一条轨迹。
+    function animatePhotoZoom(sourceRect, source) {
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
         const viewerRect = viewer.getBoundingClientRect();
@@ -120,19 +120,26 @@
         const imageX = imageRect.left + imageRect.width / 2;
         const imageY = imageRect.top + imageRect.height / 2;
         viewer.style.transformOrigin = `${imageX - viewerRect.left}px ${imageY - viewerRect.top}px`;
-        let start = "translate(0px, 0px) scale(0.8)";
+        const sourceTransform = source ? getComputedStyle(source).transform : "none";
+        // 树上照片沿用挂件原有倾角，列表中的照片轻轻倾斜后转正。
+        let tilt = -3;
+        if (sourceTransform !== "none") {
+            const matrix = new DOMMatrixReadOnly(sourceTransform);
+            tilt = Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
+        }
+        let start = `translate(0px, 0px) rotate(${tilt}deg) scale(0.8)`;
         if (sourceRect?.width && sourceRect.height && imageRect.width && imageRect.height) {
             const x = sourceRect.left + sourceRect.width / 2 - imageX;
             const y = sourceRect.top + sourceRect.height / 2 - imageY;
             const scale = Math.min(0.8, sourceRect.width / imageRect.width, sourceRect.height / imageRect.height);
-            start = `translate(${x}px, ${y}px) scale(${scale})`;
+            start = `translate(${x}px, ${y}px) rotate(${tilt}deg) scale(${scale})`;
         }
         // 淡入淡出集中在缩略图附近，避免大图在移动途中突然变暗。
         viewerAnimation = viewer.animate([
             { transform: start, opacity: 0 },
             { offset: 0.32, opacity: 1 },
-            { transform: "translate(0px, 0px) scale(1)", opacity: 1 }
-        ], { duration: 460, easing: "cubic-bezier(0.35, 0, 0.2, 1)", fill: "both" });
+            { transform: "translate(0px, 0px) rotate(0deg) scale(1)", opacity: 1 }
+        ], { duration: 520, easing: "cubic-bezier(0.35, 0, 0.2, 1)", fill: "both" });
     }
 
     // 先用缩略图开始放大，大图解码后在相同尺寸下替换。
@@ -154,7 +161,7 @@
         removeButton.hidden = !photo.personal;
         window.christmasTree.setViewerOpen(true);
         viewer.showModal();
-        animatePhotoZoom(sourceRect);
+        animatePhotoZoom(sourceRect, source);
 
         if (!hasThumbnail || photo.src === photo.thumbnail) return;
         const fullImage = new Image();
