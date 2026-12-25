@@ -188,10 +188,13 @@
     },
   };
 
-  /** 0 到 2.5 倍为原设置范围，未设置过时使用 0.2 倍。 */
+  /** 旋转速度滑块，其初始值也作为首次打开时的默认转速。 */
+  const speed = tree.querySelector('[data-speed]');
+
+  /** 优先读取上次的转速，未保存时使用滑块的初始值。 */
   function rotation() {
     const stored = get(speedKey);
-    return stored !== null && Number.isFinite(Number(stored)) ? Math.max(0, Math.min(2.5, Number(stored))) : .2;
+    return stored !== null && Number.isFinite(Number(stored)) ? Math.max(0, Math.min(2.5, Number(stored))) : Number(speed.defaultValue);
   }
 
   globalThis.christmasSettings = {
@@ -216,7 +219,6 @@
   globalThis.__xmasHandAssets = () => Promise.all(handFiles.map(async (name, index) =>
     (await handAsset(name, index)).arrayBuffer()));
 
-  const speed = tree.querySelector('[data-speed]');
   const speedValue = tree.querySelector('[data-speed-value]');
   /** 滑块初始值和改变时都与舞台的自动旋转同步。 */
   function updateSpeed(value) {

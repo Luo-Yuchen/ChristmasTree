@@ -73,8 +73,8 @@
           <button type="button" class="pill" data-action="share" data-ui-pill>分享链接</button>
           <button type="button" class="pill" data-action="export" data-ui-pill>分享文件</button>
           <label class="speed-control" data-ui-toolbar>
-            <span data-ui-toolbar>旋转速度 <output for="rotation-speed" data-speed-value data-ui-toolbar>0.2×</output></span>
-            <input id="rotation-speed" type="range" min="0" max="2.5" step="0.1" value="0.2" data-speed data-ui-toolbar>
+            <span data-ui-toolbar>旋转速度 <output for="rotation-speed" data-speed-value data-ui-toolbar>1.0×</output></span>
+            <input id="rotation-speed" type="range" min="0" max="2.5" step="0.1" value="1.0" data-speed data-ui-toolbar>
           </label>
           <button type="button" class="pill" data-theme-open data-ui-pill>主题</button>
           <button type="button" class="pill" data-action="greeting" data-ui-pill>祝福语</button>
@@ -127,7 +127,7 @@
       <p data-ui-stage>松手，交给这棵树</p>
     </div>
   </xmas-tree>
-  <script src="reference/local.js?v=5" data-embed-local></script>
+  <script src="reference/local.js?v=6" data-embed-local></script>
   <script src="reference/tree.js?v=8" data-embed-stage></script>
   <!-- 八秒后树的脚本还没跑起来，就提示换浏览器 -->
   <script>setTimeout(function(){var t=document.querySelector("xmas-tree");if(t&&!(window.customElements&&customElements.get("xmas-tree")))t.setAttribute("data-fallback","")},8000)</script>
