@@ -272,18 +272,18 @@
         viewerOpen = open;
     }
 
-    // 切换设置面板，并同步按钮的展开状态。
+    // 用按钮状态触发展开和收起动画，收起时立即停用面板控件。
     function setSettingsOpen(open) {
-        settingsPanel.hidden = !open;
+        settingsPanel.toggleAttribute("inert", !open);
         settingsToggle.setAttribute("aria-expanded", String(open));
     }
 
     window.christmasTree = { setPhotoOrnaments, setViewerOpen };
 
-    settingsToggle.addEventListener("click", () => setSettingsOpen(settingsPanel.hidden));
+    settingsToggle.addEventListener("click", () => setSettingsOpen(settingsPanel.hasAttribute("inert")));
     canvas.parentElement.addEventListener("pointerdown", () => setSettingsOpen(false));
     document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || settingsPanel.hidden || viewerOpen) return;
+        if (event.key !== "Escape" || settingsPanel.hasAttribute("inert") || viewerOpen) return;
         setSettingsOpen(false);
         settingsToggle.focus();
     });

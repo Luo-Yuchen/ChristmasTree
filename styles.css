@@ -71,6 +71,7 @@ button:disabled { cursor: wait; opacity: .65; }
     z-index: 201;
     top: calc(clamp(12px, 2vw, 24px) + env(safe-area-inset-top, 0px));
     left: calc(clamp(12px, 2vw, 24px) + env(safe-area-inset-left, 0px));
+    pointer-events: none;
 }
 .settings-toggle, .rotation-toggle {
     display: inline-flex;
@@ -83,7 +84,7 @@ button:disabled { cursor: wait; opacity: .65; }
     color: var(--text);
     font-size: 14px;
 }
-.settings-toggle { border-radius: 99px; }
+.settings-toggle { position: relative; z-index: 1; border-radius: 99px; pointer-events: auto; }
 .settings-toggle span { color: var(--gold); font-size: 17px; }
 .settings-toggle:hover, .settings-toggle[aria-expanded="true"], .rotation-toggle:hover { background: #273d30; }
 .settings-panel {
@@ -98,6 +99,25 @@ button:disabled { cursor: wait; opacity: .65; }
     border-radius: 15px;
     background: var(--panel);
     box-shadow: 0 12px 36px #050d09a6;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-10px);
+    clip-path: inset(0 0 100% 0 round 15px);
+    pointer-events: none;
+    /* 先滑回按钮下方，等收起动画播完再隐藏面板。 */
+    transition: clip-path 240ms ease-in-out, transform 240ms ease-in-out,
+        opacity 180ms ease, visibility 0s 240ms;
+}
+.settings-toggle[aria-expanded="true"] + .settings-panel {
+    visibility: visible;
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(-12px -40px -50px -40px round 24px);
+    pointer-events: auto;
+    transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+    .settings-panel { transition: none; }
 }
 .rotation { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .rotation-toggle { justify-content: center; width: 100%; margin-top: 10px; border-radius: 8px; font-size: 13px; }

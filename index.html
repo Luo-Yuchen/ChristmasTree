@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#101b17">
     <meta name="description" content="把照片挂上会旋转的圣诞树。">
     <title>圣诞照片树</title>
-    <link rel="stylesheet" href="styles.css?v=3">
-    <script src="tree.js?v=3" defer></script>
-    <script src="photos.js?v=3" defer></script>
+    <link rel="stylesheet" href="styles.css?v=4">
+    <script src="tree.js?v=4" defer></script>
+    <script src="photos.js?v=4" defer></script>
 </head>
 <body>
     <main class="layout">
@@ -17,7 +17,7 @@
             <button class="settings-toggle" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel">
                 <span aria-hidden="true">⚙︎</span> 设置
             </button>
-            <section class="settings-panel" id="settings-panel" aria-label="旋转和照片设置" hidden>
+            <section class="settings-panel" id="settings-panel" aria-label="旋转和照片设置" inert>
                 <div class="rotation">
                     <div class="rotation__label">
                         <label for="speed">旋转速度</label>

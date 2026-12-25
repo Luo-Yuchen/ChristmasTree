@@ -287,8 +287,8 @@
         activePhoto = undefined;
         // 浏览器通常会恢复焦点，只有焦点丢失时才手动补回。
         if (document.activeElement === document.body) {
-            if (opener?.isConnected && !opener.closest("[hidden]")) opener.focus();
-            else if (importButton.closest("[hidden]")) document.querySelector("#settings-toggle").focus();
+            if (opener?.isConnected && !opener.closest("[hidden], [inert]")) opener.focus();
+            else if (importButton.closest("[inert]")) document.querySelector("#settings-toggle").focus();
             else importButton.focus();
         }
     });
