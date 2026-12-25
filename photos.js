@@ -26,15 +26,15 @@
      * @property {boolean} personal 是否为当前浏览器导入的照片。
      */
 
-    // 按文件编号加载婚礼照片，列表和挂件用缩略图，放大时再加载大图。
+    // 按编号加载婚礼照片，更新副本时同步更新版本号以避开旧缓存。
     /** @type {Photo[]} 网站随附的公开照片。 */
     const presets = Array.from({ length: 16 }, (_, index) => {
         const number = String(index + 1).padStart(2, "0");
         return {
             id: `wedding-${number}`,
             name: `我们结婚啦 · ${number}`,
-            src: `photos/wedding/${number}.jpg`,
-            thumbnail: `photos/wedding/${number}-thumb.jpg`,
+            src: `photos/wedding/${number}.jpg?v=2`,
+            thumbnail: `photos/wedding/${number}-thumb.jpg?v=2`,
             personal: false
         };
     });
@@ -100,7 +100,7 @@
             tile.className = "photo-tile";
             tile.type = "button";
             tile.setAttribute("aria-label", `放大查看：${photo.name}`);
-            tile.addEventListener("click", () => openPhoto(photo));
+            tile.addEventListener("click", () => openPhoto(photo, tile));
             image.alt = "";
             image.src = photo.thumbnail;
             tile.append(image);
@@ -111,17 +111,50 @@
         window.christmasTree.setPhotoOrnaments(photos, openPhoto);
     }
 
-    // 显示完整照片和照片来源，查看时暂停圣诞树。
-    function openPhoto(photo) {
+    // 将查看器从被点击的缩略图位置放大到屏幕中央。
+    function animatePhotoZoom(sourceRect) {
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+        const viewerRect = viewer.getBoundingClientRect();
+        let start = "scale(0.8)";
+        if (sourceRect?.width && sourceRect.height) {
+            const x = sourceRect.left + sourceRect.width / 2 - (viewerRect.left + viewerRect.width / 2);
+            const y = sourceRect.top + sourceRect.height / 2 - (viewerRect.top + viewerRect.height / 2);
+            const scale = Math.min(0.8, sourceRect.width / viewerRect.width, sourceRect.height / viewerRect.height);
+            start = `translate(${x}px, ${y}px) scale(${scale})`;
+        }
+        viewer.animate([
+            { transform: start, opacity: 0.55 },
+            { transform: "none", opacity: 1 }
+        ], { duration: 380, easing: "cubic-bezier(0.22, 0.8, 0.24, 1)", fill: "backwards" });
+    }
+
+    // 先用缩略图开始放大，大图解码后在相同尺寸下替换。
+    function openPhoto(photo, source = document.activeElement?.closest("button.ornament, button.photo-tile")) {
+        const thumbnail = source?.querySelector("img");
+        const sourceRect = thumbnail?.getBoundingClientRect();
+        const hasThumbnail = Boolean(thumbnail?.naturalWidth && thumbnail.naturalHeight);
+        const aspect = hasThumbnail ? thumbnail.naturalWidth / thumbnail.naturalHeight : 1.5;
         activePhoto = photo;
-        opener = document.activeElement;
-        viewerImage.src = photo.src;
+        opener = source;
+        viewer.getAnimations().forEach((animation) => animation.cancel());
+        viewer.style.setProperty("--photo-ratio", aspect);
+        viewerImage.src = hasThumbnail ? photo.thumbnail : photo.src;
         viewerImage.alt = photo.name;
         viewerTitle.textContent = photo.name;
         viewerSource.textContent = photo.personal ? "这台浏览器中的照片" : "网站预置照片";
         removeButton.hidden = !photo.personal;
         window.christmasTree.setViewerOpen(true);
         viewer.showModal();
+        animatePhotoZoom(sourceRect);
+
+        if (!hasThumbnail || photo.src === photo.thumbnail) return;
+        const fullImage = new Image();
+        fullImage.src = photo.src;
+        // 快速切换或关闭时，避免迟到的大图覆盖当前照片。
+        void fullImage.decode().then(() => {
+            if (viewer.open && activePhoto === photo) viewerImage.src = photo.src;
+        }, () => { /* 大图加载失败时保留已显示的缩略图。 */ });
     }
 
     // 同步照片列表和手机场景中的导入按钮状态。
@@ -255,6 +288,7 @@
         if (event.target === viewer) viewer.close();
     });
     viewer.addEventListener("close", () => {
+        if (viewer.open) return;
         viewerImage.removeAttribute("src");
         window.christmasTree.setViewerOpen(false);
         activePhoto = undefined;

@@ -178,6 +178,7 @@ button:disabled { cursor: wait; opacity: .65; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .viewer {
+    --photo-ratio: 1.5;
     width: max-content;
     max-width: calc(100% - 32px);
     max-height: calc(100% - 32px);
@@ -190,7 +191,14 @@ button:disabled { cursor: wait; opacity: .65; }
 }
 .viewer::backdrop { background: #050c08df; }
 .viewer__frame { position: relative; min-width: min(295px, 100%); }
-.viewer img { display: block; width: 100%; max-width: min(900px, calc(100vw - 34px)); max-height: 73vh; object-fit: contain; background: #0c1610; }
+.viewer img {
+    display: block;
+    width: min(900px, calc(100vw - 34px), calc(73vh * var(--photo-ratio)));
+    aspect-ratio: var(--photo-ratio);
+    margin-inline: auto;
+    object-fit: contain;
+    background: #0c1610;
+}
 .viewer__close, .viewer__remove { border: 1px solid #60715f; background: #17271deb; color: var(--text); }
 .viewer__close { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; font-size: 26px; line-height: 1; }
 .viewer__remove { flex: none; min-height: 42px; padding: 0 10px; border-radius: 7px; font-size: 12px; }
@@ -199,6 +207,15 @@ button:disabled { cursor: wait; opacity: .65; }
 .viewer__caption { min-width: 0; overflow-wrap: anywhere; }
 .viewer__footer h2 { margin: 0; font-size: 15px; }
 .viewer__footer p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+
+/* 背景随照片放大淡入，跟随系统减少动效的设置。 */
+@media (prefers-reduced-motion: no-preference) {
+    .viewer[open]::backdrop { animation: photo-backdrop-in 260ms ease-out both; }
+}
+@keyframes photo-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
 
 @media (max-width: 760px) {
     .site-header__inner, .layout { width: calc(100% - 32px); }

@@ -197,7 +197,7 @@
             button.className = "ornament";
             button.setAttribute("aria-label", `放大查看：${photo.name}`);
             button.hidden = true;
-            button.addEventListener("click", () => openPhoto(photo));
+            button.addEventListener("click", () => openPhoto(photo, button));
             image.alt = "";
             image.src = photo.thumbnail;
             button.append(image);
